@@ -1,0 +1,24 @@
+{
+  "name": "pagepulse",
+  "version": "0.0.0",
+  "description": "Turn any web page into an RSS/Atom feed by watching it for changes.",
+  "type": "module",
+  "bin": {
+    "pagepulse": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.12.7",
+    "typescript": "^5.4.5"
+  }
+}
