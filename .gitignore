@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+
+# pagepulse runtime artifacts (default locations)
+data/
+feeds/
+*.sqlite
+*.sqlite3
