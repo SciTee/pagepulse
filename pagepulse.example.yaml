@@ -1,0 +1,42 @@
+# pagepulse.example.yaml
+# Copy this to pagepulse.yaml, adjust the watchers, then run:
+#   pagepulse run        # one pass
+#   pagepulse watch      # keep polling on an interval
+
+# Where snapshots and the change log are stored (SQLite file).
+database: ./data/pagepulse.db
+
+# Directory the generated feeds are written to.
+feedDir: ./feeds
+
+# Default poll interval for `pagepulse watch`, used when a watcher does not
+# set its own. Accepts s / m / h suffixes, e.g. 90s, 30m, 2h.
+interval: 1h
+
+# Sent as the User-Agent header on every request. Be polite, be identifiable.
+userAgent: "PagePulse/0.1 (+https://github.com/SciTee/pagepulse)"
+
+watchers:
+  - id: example-price
+    name: "Example product price"
+    url: https://example.com/product/widget
+    # CSS selector for the part of the page that actually matters.
+    selector: "#price"
+    # Optional: read an attribute instead of the element's text.
+    # attr: data-price
+    # Optional: per-watcher interval, overrides the global one above.
+    interval: 30m
+    # Optional: regex patterns removed before comparing, to kill volatile noise.
+    ignore:
+      - "\\d{2}:\\d{2}:\\d{2}" # clock-like timestamps
+
+  - id: example-stock
+    name: "Back in stock?"
+    url: https://example.com/product/widget
+    selector: ".availability"
+    # Optional: fire a webhook on every detected change for this watcher.
+    webhook:
+      url: https://example.com/hooks/pagepulse
+      # method: POST           # defaults to POST
+      # headers:
+      #   Authorization: "Bearer your-token"
