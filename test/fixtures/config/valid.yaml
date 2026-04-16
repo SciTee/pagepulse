@@ -1,0 +1,13 @@
+database: ./data/test.db
+feedDir: ./feeds
+interval: 1h
+userAgent: "PagePulse-test"
+watchers:
+  - id: w1
+    name: Watcher One
+    url: https://example.com/
+    selector: "#main"
+    interval: 30m
+  - id: w2
+    url: https://example.org/list
+    selector: ".items"

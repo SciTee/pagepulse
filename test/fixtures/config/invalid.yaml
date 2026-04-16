@@ -1,0 +1,11 @@
+watchers:
+  - name: missing id and url
+    selector: ""
+  - id: dup
+    url: not-a-url
+    selector: ".x"
+  - id: dup
+    url: https://example.com
+    selector: ".y"
+    ignore:
+      - "(unclosed"
