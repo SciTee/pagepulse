@@ -76,8 +76,66 @@ export function normalizeConfig(raw: RawConfig): Config {
   };
 }
 
+/** Thrown when a config is structurally fine but semantically invalid. */
+export class ConfigError extends Error {
+  readonly issues: string[];
+  constructor(issues: string[]) {
+    super(`invalid config:\n  - ${issues.join("\n  - ")}`);
+    this.name = "ConfigError";
+    this.issues = issues;
+  }
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** Collect every problem with a config so the user can fix them in one go. */
+export function validateConfig(config: Config): void {
+  const issues: string[] = [];
+
+  if (config.watchers.length === 0) {
+    issues.push("no watchers defined — add at least one entry under 'watchers'");
+  }
+
+  const seen = new Set<string>();
+  config.watchers.forEach((w, i) => {
+    const where = w.id ? `watcher "${w.id}"` : `watcher #${i + 1}`;
+    if (!w.id) issues.push(`${where} is missing 'id'`);
+    else if (seen.has(w.id)) issues.push(`duplicate watcher id "${w.id}"`);
+    else seen.add(w.id);
+
+    if (!w.url) issues.push(`${where} is missing 'url'`);
+    else if (!isHttpUrl(w.url)) issues.push(`${where} has an invalid url: "${w.url}"`);
+
+    if (!w.selector) issues.push(`${where} is missing 'selector'`);
+    if (!Number.isFinite(w.interval) || w.interval <= 0)
+      issues.push(`${where} has a non-positive interval`);
+
+    for (const pattern of w.ignore ?? []) {
+      try {
+        new RegExp(pattern);
+      } catch {
+        issues.push(`${where} has an invalid ignore pattern: ${pattern}`);
+      }
+    }
+
+    if (w.webhook && !isHttpUrl(w.webhook.url))
+      issues.push(`${where} has an invalid webhook url: "${w.webhook.url}"`);
+  });
+
+  if (issues.length > 0) throw new ConfigError(issues);
+}
+
 export async function loadConfig(path: string): Promise<Config> {
   const text = await readFile(path, "utf8");
   const raw = (parseYaml(text) ?? {}) as RawConfig;
-  return normalizeConfig(raw);
+  const config = normalizeConfig(raw);
+  validateConfig(config);
+  return config;
 }
