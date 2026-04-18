@@ -2,6 +2,8 @@ import * as cheerio from "cheerio";
 
 export interface ExtractOptions {
   selector: string;
+  /** When set, read this attribute of the matched element instead of its text. */
+  attr?: string;
 }
 
 /**
@@ -22,5 +24,6 @@ export function extract(html: string, options: ExtractOptions): string {
   const $ = cheerio.load(html);
   const el = $(options.selector).first();
   if (el.length === 0) return "";
-  return normalizeText(el.text());
+  const raw = options.attr ? (el.attr(options.attr) ?? "") : el.text();
+  return normalizeText(raw);
 }
