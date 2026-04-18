@@ -5,6 +5,15 @@ export interface ExtractOptions {
 }
 
 /**
+ * Collapse runs of whitespace into single spaces and trim the ends. Without
+ * this, re-indented HTML or a stray newline would look like a "change" every
+ * time the page is fetched.
+ */
+export function normalizeText(input: string): string {
+  return input.replace(/[ \t\r\n]+/g, " ").trim();
+}
+
+/**
  * Pull the text of the first element matching `selector` out of an HTML
  * document. Returns an empty string when nothing matches, so a selector that
  * suddenly stops matching reads as "content went away" rather than crashing.
@@ -13,5 +22,5 @@ export function extract(html: string, options: ExtractOptions): string {
   const $ = cheerio.load(html);
   const el = $(options.selector).first();
   if (el.length === 0) return "";
-  return el.text();
+  return normalizeText(el.text());
 }
