@@ -12,7 +12,12 @@ export interface ExtractOptions {
  * time the page is fetched.
  */
 export function normalizeText(input: string): string {
-  return input.replace(/[ \t\r\n]+/g, " ").trim();
+  // Treat non-breaking spaces (&nbsp;, U+00A0) like ordinary whitespace —
+  // pages are full of them and otherwise they read as a phantom change.
+  return input
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t\r\n]+/g, " ")
+    .trim();
 }
 
 /**

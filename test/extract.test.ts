@@ -19,6 +19,10 @@ describe("normalizeText", () => {
   it("collapses whitespace and trims", () => {
     expect(normalizeText("  a \n\t b   c ")).toBe("a b c");
   });
+
+  it("treats non-breaking spaces as whitespace", () => {
+    expect(normalizeText("price:  $19.99")).toBe("price: $19.99");
+  });
 });
 
 describe("extract", () => {
