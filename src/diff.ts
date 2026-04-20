@@ -6,13 +6,39 @@ export interface ChangeResult {
 }
 
 /**
- * Decide whether the extracted content changed since last time. The first
- * time we ever see a watcher (`previous === null`) counts as a change, so the
- * feed gets an initial "now watching" entry instead of staying empty.
+ * Remove volatile substrings (matched by the given regex sources) before
+ * comparing — think clock-like timestamps, CSRF tokens or "X people viewing".
+ * Whitespace left behind by the removal is collapsed so it doesn't itself
+ * count as a difference. Invalid patterns are skipped rather than thrown,
+ * because the config layer has already validated them.
  */
-export function detectChange(previous: string | null, current: string): ChangeResult {
+export function stripIgnored(text: string, patterns: string[] | undefined): string {
+  if (!patterns || patterns.length === 0) return text;
+  let out = text;
+  for (const pattern of patterns) {
+    try {
+      out = out.replace(new RegExp(pattern, "g"), "");
+    } catch {
+      // ignore an unparseable pattern here; validateConfig reports it
+    }
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Decide whether the extracted content changed since last time, ignoring any
+ * volatile noise. The first time we ever see a watcher (`previous === null`)
+ * counts as a change, so the feed gets an initial "now watching" entry instead
+ * of staying empty.
+ */
+export function detectChange(
+  previous: string | null,
+  current: string,
+  ignore?: string[],
+): ChangeResult {
   if (previous === null) {
     return { changed: true, previous: null, current };
   }
-  return { changed: previous !== current, previous, current };
+  const changed = stripIgnored(previous, ignore) !== stripIgnored(current, ignore);
+  return { changed, previous, current };
 }
