@@ -1,4 +1,21 @@
 import Database from "better-sqlite3";
+import type { WatcherConfig } from "./types.js";
+
+export interface ChangeRecord {
+  id: number;
+  watcherId: string;
+  previous: string | null;
+  current: string;
+  detectedAt: string;
+}
+
+interface ChangeRow {
+  id: number;
+  watcher_id: string;
+  previous: string | null;
+  current: string;
+  detected_at: string;
+}
 
 /**
  * Thin wrapper around a SQLite file. Holds three tables: the watchers we know
@@ -40,6 +57,70 @@ export class Store {
       CREATE INDEX IF NOT EXISTS idx_changes_watcher
         ON changes (watcher_id, id DESC);
     `);
+  }
+
+  /** Remember a watcher's metadata so `list` can show it even before a change. */
+  upsertWatcher(watcher: WatcherConfig): void {
+    this.db
+      .prepare(
+        `INSERT INTO watchers (id, name, url, selector)
+         VALUES (@id, @name, @url, @selector)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           url = excluded.url,
+           selector = excluded.selector`,
+      )
+      .run({
+        id: watcher.id,
+        name: watcher.name,
+        url: watcher.url,
+        selector: watcher.selector,
+      });
+  }
+
+  /** The last content we stored for a watcher, or null if we've never seen it. */
+  getLatestSnapshot(watcherId: string): string | null {
+    const row = this.db
+      .prepare(`SELECT content FROM snapshots WHERE watcher_id = ?`)
+      .get(watcherId) as { content: string } | undefined;
+    return row ? row.content : null;
+  }
+
+  private saveSnapshot(watcherId: string, content: string, capturedAt: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO snapshots (watcher_id, content, captured_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(watcher_id) DO UPDATE SET
+           content = excluded.content,
+           captured_at = excluded.captured_at`,
+      )
+      .run(watcherId, content, capturedAt);
+  }
+
+  /**
+   * Persist a detected change: store the new content as the latest snapshot and
+   * append a row to the change log. Both happen in one transaction so the log
+   * and the snapshot can never drift apart.
+   */
+  recordChange(
+    watcherId: string,
+    previous: string | null,
+    current: string,
+    detectedAt: string = new Date().toISOString(),
+  ): ChangeRecord {
+    const insert = this.db.transaction(() => {
+      this.saveSnapshot(watcherId, current, detectedAt);
+      const info = this.db
+        .prepare(
+          `INSERT INTO changes (watcher_id, previous, current, detected_at)
+           VALUES (?, ?, ?, ?)`,
+        )
+        .run(watcherId, previous, current, detectedAt);
+      return Number(info.lastInsertRowid);
+    });
+    const id = insert();
+    return { id, watcherId, previous, current, detectedAt };
   }
 
   close(): void {
