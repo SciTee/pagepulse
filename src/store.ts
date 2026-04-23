@@ -123,7 +123,40 @@ export class Store {
     return { id, watcherId, previous, current, detectedAt };
   }
 
+  /** Most recent changes for one watcher, newest first. */
+  getChanges(watcherId: string, limit = 50): ChangeRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, watcher_id, previous, current, detected_at
+         FROM changes WHERE watcher_id = ?
+         ORDER BY id DESC LIMIT ?`,
+      )
+      .all(watcherId, limit) as ChangeRow[];
+    return rows.map(toChangeRecord);
+  }
+
+  /** Most recent changes across every watcher, newest first (combined feed). */
+  getAllChanges(limit = 200): ChangeRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, watcher_id, previous, current, detected_at
+         FROM changes ORDER BY id DESC LIMIT ?`,
+      )
+      .all(limit) as ChangeRow[];
+    return rows.map(toChangeRecord);
+  }
+
   close(): void {
     this.db.close();
   }
+}
+
+function toChangeRecord(row: ChangeRow): ChangeRecord {
+  return {
+    id: row.id,
+    watcherId: row.watcher_id,
+    previous: row.previous,
+    current: row.current,
+    detectedAt: row.detected_at,
+  };
 }
