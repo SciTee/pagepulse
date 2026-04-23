@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { extract, normalizeText } from "../src/extract.js";
+import { extract } from "../src/extract.js";
+import { normalizeText } from "../src/normalize.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) => join(here, "fixtures", "extract", name);

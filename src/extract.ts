@@ -1,23 +1,10 @@
 import * as cheerio from "cheerio";
+import { normalizeText } from "./normalize.js";
 
 export interface ExtractOptions {
   selector: string;
   /** When set, read this attribute of the matched element instead of its text. */
   attr?: string;
-}
-
-/**
- * Collapse runs of whitespace into single spaces and trim the ends. Without
- * this, re-indented HTML or a stray newline would look like a "change" every
- * time the page is fetched.
- */
-export function normalizeText(input: string): string {
-  // Treat non-breaking spaces (&nbsp;, U+00A0) like ordinary whitespace —
-  // pages are full of them and otherwise they read as a phantom change.
-  return input
-    .replace(/\u00a0/g, " ")
-    .replace(/[ \t\r\n]+/g, " ")
-    .trim();
 }
 
 /**

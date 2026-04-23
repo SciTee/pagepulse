@@ -1,3 +1,5 @@
+import { normalizeText } from "./normalize.js";
+
 export interface ChangeResult {
   changed: boolean;
   /** The previously stored value, or null on the very first capture. */
@@ -22,7 +24,7 @@ export function stripIgnored(text: string, patterns: string[] | undefined): stri
       // ignore an unparseable pattern here; validateConfig reports it
     }
   }
-  return out.replace(/\s+/g, " ").trim();
+  return normalizeText(out);
 }
 
 /**
