@@ -50,7 +50,23 @@ function buildFeed(meta: FeedMeta, changes: ChangeRecord[]): Feed {
   return feed;
 }
 
+export type FeedFormat = "rss" | "atom";
+
 /** Render the change log as an RSS 2.0 document. */
 export function renderRss(meta: FeedMeta, changes: ChangeRecord[]): string {
   return buildFeed(meta, changes).rss2();
+}
+
+/** Render the change log as an Atom 1.0 document. */
+export function renderAtom(meta: FeedMeta, changes: ChangeRecord[]): string {
+  return buildFeed(meta, changes).atom1();
+}
+
+/** Render in whichever format the caller picked. */
+export function renderFeed(
+  format: FeedFormat,
+  meta: FeedMeta,
+  changes: ChangeRecord[],
+): string {
+  return format === "atom" ? renderAtom(meta, changes) : renderRss(meta, changes);
 }
