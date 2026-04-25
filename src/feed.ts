@@ -1,5 +1,8 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Feed } from "feed";
-import type { ChangeRecord } from "./store.js";
+import type { ChangeRecord, Store } from "./store.js";
+import type { Config } from "./types.js";
 
 export interface FeedMeta {
   title: string;
@@ -69,4 +72,43 @@ export function renderFeed(
   changes: ChangeRecord[],
 ): string {
   return format === "atom" ? renderAtom(meta, changes) : renderRss(meta, changes);
+}
+
+const EXTENSION: Record<FeedFormat, string> = { rss: "xml", atom: "atom" };
+
+/**
+ * Write one feed file per watcher plus a combined `all` feed into the
+ * configured feed directory. Returns the list of paths written, so the CLI can
+ * report them.
+ */
+export async function writeFeeds(
+  config: Config,
+  store: Store,
+  format: FeedFormat = "rss",
+): Promise<string[]> {
+  await mkdir(config.feedDir, { recursive: true });
+  const ext = EXTENSION[format];
+  const written: string[] = [];
+
+  for (const watcher of config.watchers) {
+    const meta: FeedMeta = {
+      title: `PagePulse — ${watcher.name}`,
+      id: watcher.url,
+      link: watcher.url,
+    };
+    const path = join(config.feedDir, `${watcher.id}.${ext}`);
+    await writeFile(path, renderFeed(format, meta, store.getChanges(watcher.id)), "utf8");
+    written.push(path);
+  }
+
+  const combinedMeta: FeedMeta = {
+    title: "PagePulse — all changes",
+    id: "pagepulse:all",
+    link: "https://github.com/SciTee/pagepulse",
+  };
+  const combinedPath = join(config.feedDir, `all.${ext}`);
+  await writeFile(combinedPath, renderFeed(format, combinedMeta, store.getAllChanges()), "utf8");
+  written.push(combinedPath);
+
+  return written;
 }
