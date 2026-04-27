@@ -26,6 +26,7 @@
   "dependencies": {
     "better-sqlite3": "^12.10.0",
     "cheerio": "^1.0.0-rc.12",
+    "commander": "^12.1.0",
     "feed": "^4.2.2",
     "undici": "^6.18.0",
     "yaml": "^2.4.2"
