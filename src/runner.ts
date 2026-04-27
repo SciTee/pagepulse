@@ -88,3 +88,42 @@ export async function runOnce(config: Config, options: RunOptions = {}): Promise
     if (ownStore) store.close();
   }
 }
+
+const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface WatchOptions extends RunOptions {
+  /** Injectable sleep so the loop can be driven in tests. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Called after every pass that actually ran a watcher. */
+  onPass?: (summary: RunSummary) => void;
+}
+
+/**
+ * Poll watchers on their own intervals until the process is stopped. Each
+ * watcher runs again once its interval has elapsed since its last run; the
+ * loop ticks at the shortest interval so nothing is polled more often than
+ * asked.
+ */
+export async function watch(config: Config, options: WatchOptions = {}): Promise<void> {
+  const sleep = options.sleep ?? realSleep;
+  const ownStore = !options.store;
+  if (ownStore) await ensureDir(config.database);
+  const store = options.store ?? new Store(config.database);
+  const tick = Math.max(1000, Math.min(...config.watchers.map((w) => w.interval)));
+  const nextRun = new Map<string, number>();
+
+  try {
+    for (;;) {
+      const now = Date.now();
+      const dueWatchers = config.watchers.filter((w) => (nextRun.get(w.id) ?? 0) <= now);
+      if (dueWatchers.length > 0) {
+        const summary = await runOnce({ ...config, watchers: dueWatchers }, { ...options, store });
+        options.onPass?.(summary);
+        for (const w of dueWatchers) nextRun.set(w.id, now + w.interval);
+      }
+      await sleep(tick);
+    }
+  } finally {
+    if (ownStore) store.close();
+  }
+}

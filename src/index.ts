@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { loadConfig, ConfigError } from "./config.js";
-import { runOnce, type RunSummary } from "./runner.js";
+import { runOnce, watch, type RunSummary } from "./runner.js";
 import type { FeedFormat } from "./feed.js";
 
 const program = new Command();
@@ -43,6 +43,22 @@ program
       notify: opts.notify,
     });
     reportRun(summary);
+  });
+
+program
+  .command("watch")
+  .description("keep polling watchers on their interval and update feeds")
+  .option("-c, --config <path>", "path to the config file", "pagepulse.yaml")
+  .option("-f, --format <format>", "feed format: rss or atom", "rss")
+  .option("--no-notify", "do not fire webhooks")
+  .action(async (opts: RunCliOptions) => {
+    const config = await loadConfig(opts.config);
+    console.log(`Watching ${config.watchers.length} page(s). Press Ctrl+C to stop.`);
+    await watch(config, {
+      format: opts.format as FeedFormat,
+      notify: opts.notify,
+      onPass: reportRun,
+    });
   });
 
 program.parseAsync().catch((err: unknown) => {
