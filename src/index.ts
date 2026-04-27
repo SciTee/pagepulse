@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-import { writeFile, access } from "node:fs/promises";
+import { writeFile, access, mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 import { Command } from "commander";
 import { loadConfig, ConfigError } from "./config.js";
 import { runOnce, watch, type RunSummary } from "./runner.js";
+import { Store } from "./store.js";
 import type { FeedFormat } from "./feed.js";
 
 const CONFIG_TEMPLATE = `# pagepulse.yaml — see https://github.com/SciTee/pagepulse
@@ -36,6 +38,10 @@ interface RunCliOptions {
   config: string;
   format: string;
   notify: boolean;
+}
+
+function truncate(value: string, max = 70): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
 function reportRun(summary: RunSummary): void {
@@ -106,6 +112,28 @@ program
     }
     await writeFile(path, CONFIG_TEMPLATE, "utf8");
     console.log(`Wrote ${path}. Edit the watchers, then run: pagepulse run`);
+  });
+
+program
+  .command("list")
+  .description("show configured watchers and their last detected change")
+  .option("-c, --config <path>", "path to the config file", "pagepulse.yaml")
+  .action(async (opts: { config: string }) => {
+    const config = await loadConfig(opts.config);
+    if (config.database !== ":memory:") await mkdir(dirname(config.database), { recursive: true });
+    const store = new Store(config.database);
+    try {
+      for (const watcher of config.watchers) {
+        const last = store.getChanges(watcher.id, 1)[0];
+        const summary = last
+          ? `${last.detectedAt} — ${truncate(last.current)}`
+          : "no changes yet";
+        console.log(`${watcher.id}  (${watcher.url})`);
+        console.log(`   ${summary}`);
+      }
+    } finally {
+      store.close();
+    }
   });
 
 program.parseAsync().catch((err: unknown) => {
