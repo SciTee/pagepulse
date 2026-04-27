@@ -1,8 +1,29 @@
 #!/usr/bin/env node
+import { writeFile, access } from "node:fs/promises";
 import { Command } from "commander";
 import { loadConfig, ConfigError } from "./config.js";
 import { runOnce, watch, type RunSummary } from "./runner.js";
 import type { FeedFormat } from "./feed.js";
+
+const CONFIG_TEMPLATE = `# pagepulse.yaml — see https://github.com/SciTee/pagepulse
+database: ./data/pagepulse.db
+feedDir: ./feeds
+interval: 1h
+userAgent: "PagePulse/0.1 (+https://github.com/SciTee/pagepulse)"
+
+watchers:
+  - id: example
+    name: "Something worth watching"
+    url: https://example.com/
+    # CSS selector for the part of the page that matters.
+    selector: "#content"
+    # attr: data-price        # read an attribute instead of the text
+    # interval: 30m           # override the global interval
+    # ignore:                 # regexes stripped before comparing
+    #   - "\\\\d{2}:\\\\d{2}:\\\\d{2}"
+    # webhook:
+    #   url: https://example.com/hook
+`;
 
 const program = new Command();
 
@@ -68,6 +89,23 @@ program
       signal: controller.signal,
       onPass: reportRun,
     });
+  });
+
+program
+  .command("init")
+  .description("write a starter pagepulse.yaml you can edit")
+  .argument("[path]", "where to write the config", "pagepulse.yaml")
+  .action(async (path: string) => {
+    const exists = await access(path).then(
+      () => true,
+      () => false,
+    );
+    if (exists) {
+      console.error(`${path} already exists — not overwriting.`);
+      process.exit(1);
+    }
+    await writeFile(path, CONFIG_TEMPLATE, "utf8");
+    console.log(`Wrote ${path}. Edit the watchers, then run: pagepulse run`);
   });
 
 program.parseAsync().catch((err: unknown) => {
