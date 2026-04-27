@@ -53,10 +53,19 @@ program
   .option("--no-notify", "do not fire webhooks")
   .action(async (opts: RunCliOptions) => {
     const config = await loadConfig(opts.config);
+    const controller = new AbortController();
+    const stop = (): void => {
+      console.log("\nShutting down — finishing the current pass…");
+      controller.abort();
+    };
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+
     console.log(`Watching ${config.watchers.length} page(s). Press Ctrl+C to stop.`);
     await watch(config, {
       format: opts.format as FeedFormat,
       notify: opts.notify,
+      signal: controller.signal,
       onPass: reportRun,
     });
   });

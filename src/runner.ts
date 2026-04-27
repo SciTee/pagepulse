@@ -89,9 +89,25 @@ export async function runOnce(config: Config, options: RunOptions = {}): Promise
   }
 }
 
-const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Sleep that resolves early when the signal aborts, so Ctrl+C is responsive. */
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 export interface WatchOptions extends RunOptions {
+  /** Abort to stop the loop after the current pass. */
+  signal?: AbortSignal;
   /** Injectable sleep so the loop can be driven in tests. */
   sleep?: (ms: number) => Promise<void>;
   /** Called after every pass that actually ran a watcher. */
@@ -105,7 +121,7 @@ export interface WatchOptions extends RunOptions {
  * asked.
  */
 export async function watch(config: Config, options: WatchOptions = {}): Promise<void> {
-  const sleep = options.sleep ?? realSleep;
+  const { signal } = options;
   const ownStore = !options.store;
   if (ownStore) await ensureDir(config.database);
   const store = options.store ?? new Store(config.database);
@@ -113,7 +129,7 @@ export async function watch(config: Config, options: WatchOptions = {}): Promise
   const nextRun = new Map<string, number>();
 
   try {
-    for (;;) {
+    while (!signal?.aborted) {
       const now = Date.now();
       const dueWatchers = config.watchers.filter((w) => (nextRun.get(w.id) ?? 0) <= now);
       if (dueWatchers.length > 0) {
@@ -121,7 +137,8 @@ export async function watch(config: Config, options: WatchOptions = {}): Promise
         options.onPass?.(summary);
         for (const w of dueWatchers) nextRun.set(w.id, now + w.interval);
       }
-      await sleep(tick);
+      if (signal?.aborted) break;
+      await (options.sleep ? options.sleep(tick) : abortableSleep(tick, signal));
     }
   } finally {
     if (ownStore) store.close();
