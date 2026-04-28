@@ -32,7 +32,7 @@ const program = new Command();
 program
   .name("pagepulse")
   .description("Turn any web page into an RSS/Atom feed by watching it for changes.")
-  .version("0.0.0");
+  .version("0.1.0");
 
 interface RunCliOptions {
   config: string;
