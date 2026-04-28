@@ -109,7 +109,7 @@ feeds/
 ```
 
 Serve that directory (or sync it somewhere your reader can reach) and subscribe
-to the file. Your reader will then recieve a new entry each time the watched
+to the file. Your reader will then receive a new entry each time the watched
 content changes. Prefer Atom? Pass `--format atom`.
 
 ## Webhooks
