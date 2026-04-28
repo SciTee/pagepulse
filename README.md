@@ -140,6 +140,49 @@ The payload looks like:
 
 Failed deliveries are retried a couple of times with a short backoff.
 
+## Recipes
+
+A few starting points — adjust the selectors to the actual page.
+
+**Price drop**
+
+```yaml
+watchers:
+  - id: widget-price
+    name: "Widget price"
+    url: https://shop.example.com/widget
+    selector: "#price"
+    attr: data-price # often cleaner than the formatted text
+    interval: 2h
+```
+
+**Back in stock**
+
+```yaml
+watchers:
+  - id: console-stock
+    name: "Console availability"
+    url: https://shop.example.com/console
+    selector: ".availability"
+    interval: 30m
+    webhook:
+      url: https://discord.com/api/webhooks/xxx/yyy
+```
+
+**New job posting**
+
+```yaml
+watchers:
+  - id: careers
+    name: "Careers page"
+    url: https://example.com/careers
+    # watch the list container; a new item changes its text
+    selector: "#openings"
+    interval: 6h
+    ignore:
+      - "Last updated.*" # the page stamps an update time we don't care about
+```
+
 ## Roadmap
 
 - JavaScript rendering for pages that build their content client-side (v1 only
