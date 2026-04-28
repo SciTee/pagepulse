@@ -183,6 +183,43 @@ watchers:
       - "Last updated.*" # the page stamps an update time we don't care about
 ```
 
+## Running continuously
+
+### `watch`
+
+`pagepulse watch` keeps polling each watcher on its interval and rewrites the
+feeds in place. Stop it with Ctrl+C — it finishes the current pass first.
+
+```bash
+pagepulse watch -c pagepulse.yaml
+```
+
+### cron
+
+Prefer cron? Run a single pass on a schedule and let cron be the loop:
+
+```cron
+# every 30 minutes
+*/30 * * * * cd /srv/pagepulse && /usr/bin/pagepulse run >> pagepulse.log 2>&1
+```
+
+### Docker
+
+A `Dockerfile` is included. Build the image, then mount your config and the
+data/feed directories:
+
+```bash
+docker build -t pagepulse .
+docker run --rm \
+  -v "$PWD/pagepulse.yaml:/app/pagepulse.yaml:ro" \
+  -v "$PWD/data:/app/data" \
+  -v "$PWD/feeds:/app/feeds" \
+  pagepulse
+```
+
+By default the container runs `watch`; override the command to run a single
+pass instead (`docker run ... pagepulse run`).
+
 ## Roadmap
 
 - JavaScript rendering for pages that build their content client-side (v1 only
